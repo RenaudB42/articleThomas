@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatGPN - Audit de site web</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #4361ee;
+            --secondary-color: #3f37c9;
+            --background-color: #f5f5f5;
+            --card-background: #ffffff;
+            --text-color: #333333;
+            --input-background: #f0f2f5;
+            --border-color: #e0e0e0;
+            --sidebar-background: #f8f9fa;
+            --sidebar-item-hover: #e9ecef;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--background-color);
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 250px;
+            background-color: var(--sidebar-background);
+            padding: 20px;
+            border-right: 1px solid var(--border-color);
+            overflow-y: auto;
+        }
+
+        .sidebar-header {
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .sidebar-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .new-chat-btn {
+            width: 100%;
+            padding: 10px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .new-chat-btn:hover {
+            background-color: var(--secondary-color);
+        }
+
+        .new-chat-btn i {
+            margin-right: 8px;
+        }
+
+        .conversation-list {
+            margin-top: 20px;
+        }
+
+        .conversation-item {
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 5px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+
+        .conversation-item:hover {
+            background-color: var(--sidebar-item-hover);
+        }
+
+        .conversation-item i {
+            margin-right: 10px;
+            color: var(--primary-color);
+        }
+
+        .conversation-item.active {
+            background-color: var(--input-background);
+            font-weight: 500;
+        }
+
+        .main-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 1200px;
+            background-color: var(--card-background);
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            height: calc(100vh - 40px);
+            overflow: hidden;
+        }
+
+        .chat-header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .chat-body {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0; /* essentiel pour que le scroll fonctionne */
+            overflow: hidden;
+        }
+
+        .chat-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .chat-subtitle {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+
+        .chat-messages {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .message {
+            margin-bottom: 20px;
+            display: flex;
+            align-items: flex-start;
+        }
+
+        .message-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background-color: var(--input-background);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+            flex-shrink: 0;
+        }
+
+        .message-content {
+            flex: 1;
+            background-color: var(--input-background);
+            border-radius: 18px;
+            padding: 12px 16px;
+            max-width: 80%;
+        }
+
+        .user-message {
+            flex-direction: row-reverse;
+        }
+
+        .user-message .message-content {
+            background-color: var(--primary-color);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .ai-message .message-content {
+            border-bottom-left-radius: 4px;
+        }
+
+        .message-text {
+            font-size: 15px;
+            line-height: 1.5;
+            margin-bottom: 4px;
+        }
+
+        .message-time {
+            font-size: 12px;
+            opacity: 0.6;
+            text-align: right;
+        }
+
+        .chat-input-container {
+            margin-bottom: 8px;
+            padding: 16px 24px;
+            border-top: 1px solid var(--border-color);
+            background-color: var(--card-background);
+        }
+
+        .chat-input {
+            display: flex;
+            align-items: center;
+            background-color: var(--input-background);
+            border-radius: 24px;
+            padding: 8px 16px;
+        }
+
+        .chat-input input {
+            flex: 1;
+            border: none;
+            outline: none;
+            background-color: transparent;
+            padding: 8px;
+            font-size: 15px;
+        }
+
+        .chat-input button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            margin-left: 8px;
+        }
+
+        .chat-input button:hover {
+            background-color: var(--secondary-color);
+        }
+
+        .typing-indicator {
+            display: none;
+            margin-bottom: 20px;
+            padding-left: 52px;
+        }
+
+        .typing-indicator span {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--primary-color);
+            margin-right: 4px;
+            animation: typing 1.5s infinite ease-in-out;
+        }
+
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.3s;
+        }
+
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.6s;
+        }
+
+        @keyframes typing {
+            0%, 100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-5px);
+            }
+        }
+
+        .message-list {
+            list-style-type: none;
+        }
+
+        .message-list li {
+            margin-bottom: 8px;
+        }
+
+        .chat-footer {
+            padding: 16px 24px;
+            border-top: 1px solid var(--border-color);
+            background-color: var(--card-background);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            font-size: 12px;
+            color: #6c757d;
+            flex-shrink: 0;
+        }
+
+        .footer-text {
+            padding: 12px 24px;
+            font-size: 12px;
+            color: #6c757d;
+            text-align: center; 
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-title">ChatGPN</div>
+            <button class="new-chat-btn" onclick="newChat()">
+                <i class="fas fa-plus"></i> Nouvelle conversation
+            </button>
+        </div>
+        <div class="conversation-list" id="conversation-list">
+            <!-- Les conversations seront injectées ici -->
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="chat-container">
+            <div class="chat-header">
+                <div>
+                    <div class="chat-title">Migration de CANDHIS vers le cadriciel CEREMA</div>
+                    <div class="chat-subtitle">Pour une refonte vers le cadriciel proposé par la DSI du CEREMA</div>
+                </div>
+                <div class="message-avatar">
+                    <i class="fas fa-robot"></i>
+                </div>
+            </div>
+
+            <div class="chat-body">
+                <div class="chat-messages" id="chat-messages">
+                
+                    <div class="typing-indicator" id="typing-indicator">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-footer">
+                <div class="chat-input-container">
+                    <div class="chat-input">
+                        <input type="text" id="user-input" placeholder="Tapez votre message ici...">
+                        <button onclick="sendMessage()">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="footer-text">
+                    ChatGPN ne peut commettre des erreurs. Vérifiez les informations importantes.
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const messages = [
+        {
+            speaker: "interlocuteur",
+            text: "Bonjour GPN, la DSI nous a demandé de migrer le site web CANDHIS vers le cadriciel proposé par la DSI du CEREMA... mais je ne sais pas trop par où commencer...",
+            time: "10:00 AM"
+        },
+        {
+            speaker: "si",
+            text: "Pas de panique, c’est normal ! On suit toujours un audit en plusieurs étapes. Je peux te guider.",
+            time: "10:01 AM"
+        },
+        {
+            speaker: "si",
+            text: "👉 **Étape 1 : Architecture technique**<br>On regarde comment le site est construit : langages, frameworks, serveurs, hébergement…",
+            time: "10:02 AM"
+        },
+        {
+            speaker: "interlocuteur",
+            text: "Donc je dois identifier les technos utilisées et où tout est hébergé ?",
+            time: "10:05 AM"
+        },
+        {
+            speaker: "si",
+            text: "Exactement. C’est notre base pour comprendre d’où tu pars.",
+            time: "10:10 AM"
+        },
+        {
+            speaker: "interlocuteur",
+            text: "Et après ?",
+            time: "10:11 AM"
+        },
+        {
+            speaker: "si",
+            text: "👉 **Étape 2 : Modèle de données**<br>Nous analysons la structure de la base de données, les tables principales et leurs relations pour anticiper leur intégration avec le cadriciel.",
+            time: "10:12 AM"
+        },
+        {
+            speaker: "interlocuteur",
+            text: "J’imagine qu’on vérifie aussi la sécurité ?",
+            time: "10:14 AM"
+        },
+        {
+            speaker: "si",
+            text: "👉 **Étape 3 : Sécurité**<br>Oui, c’est un gros morceau ! On identifie le système d’authentification utilisé, les rôles des utilisateurs… bref, comment ton site gère les authentifications et les autorisations.",
+            time: "10:15 AM"
+        },
+        {
+            speaker: "interlocuteur",
+            text: "Mon site a un petit back-office, ça compte aussi ?",
+            time: "10:20 AM"
+        },
+        {
+            speaker: "si",
+            text: "👉 **Étape 4 : Back-office**<br>Tout à fait. On liste les outils internes, les scripts, les CRON… On a besoin de comprendre ce qui tourne en coulisses pour pouvoir les intégrer dans le nouveau système et ne rien oublier.",
+            time: "10:23 AM"
+        },
+        {
+            speaker: "interlocuteur",
+            text: "Ça veut dire que je dois documenter toutes les pages ?",
+            time: "10:24 AM"
+        },
+        {
+            speaker: "si",
+            text: "👉 **Étape 5 : Structure du site**<br>Exactement, on fait l'inventaire complet du site : structure globale, pages, vues, menus, bas de page, liens… rien ne doit être oublié !",
+            time: "10:27 AM"
+        },
+        {
+            speaker: "interlocuteur",
+            text: "D’accord, je note tout ça. Et les fonctionnalités ?",
+            time: "10:30 AM"
+        },
+        {
+            speaker: "si",
+            text: "👉 **Étape 6 : Fonctionnalités**<br>On liste les fonctionnalités principales et secondaires en détail pour pouvoir les reproduire lors de la refonte.",
+            time: "10:31 AM"
+        },
+        {
+            speaker: "interlocuteur",
+            text: "Je suppose que je liste aussi les URLs ?",
+            time: "10:33 AM"
+        },
+        {
+            speaker: "si",
+            text: "👉 **Étape 7 : URLs**<br>Inventaire complet des URLs existantes, utile pour les futures redirections.",
+            time: "10:35 AM"
+        },
+        {   speaker: "interlocuteur",
+            text: "Mon site a quelques API, ça rentre dans l’audit ?",
+            time: "10:36 AM"
+        },
+        {
+            speaker: "si",
+            text: "👉 **Étape 8 : API**<br>Bien sûr. Absolument tout ce qui est lié au système doit être recensé. Une API est une des fonctionnalités du site. On recense les endpoints publics et privés, ainsi que leurs méthodes.",
+            time: "10:36 AM"
+        },
+        {
+            speaker: "interlocuteur",
+            text: "Je souhaiterais pour finir améliorer certaines fonctions, est-ce possible ?",
+            time: "10:37 AM"
+        },
+        {
+            speaker: "si",
+            text: "👉 **Étape 9 : Points faibles et limites**<br>En effet, on identifie les limitations de l'ancien système, les améliorations à intégrer, la dette technique, les problèmes UX, l'obsolescence et tout ce qui risque de bloquer. Mieux vaut profiter de la migration pour améliorer ce qui est possible au passage...",
+            time: "10:47 AM"
+        },
+        {
+            speaker: "interlocuteur",
+            text: "Ok, je vois beaucoup plus clair ! Ça structure bien les choses finalement.",
+            time: "10:48 AM"
+        },
+        {
+            speaker: "si",
+            text: "Exactement. Une fois l’audit fait, on pourra lancer sereinement la refonte vers le cadriciel CEREMA tout en améliorant le site web.",
+            time: "10:53 AM"
+        },
+        {
+            speaker: "si",
+            text: "Par la suite, nous allons devoir passer en mode projet, dimensionner les coûts, trouver un budget pour le réaliser, faire l'homologation, ...",
+            time: "10:54 AM"
+        }
+    ];
+
+    const conversations = [
+        {
+            title: "Migration de CANDHIS vers le cadriciel CEREMA",
+            href: "",
+            active: true
+        },
+        {
+            title: "Optimisation SEO",
+            href: "",
+            active: false
+        },
+        {
+            title: "Sécurité du site",
+            href: "",
+            active: false
+        },
+        {
+            title: "How to Raise a Duck",
+            href: "https://www.fresheggsdaily.blog/2019/06/ten-things-you-need-to-know-about.html",
+            active: false
+        },
+        {
+            title: "Comment soigner une homologation du genou",
+            href: "",
+            active: false
+        },
+        {
+            title: "La ouate de phoque est-elle un matériau éco-responsable ?",
+            href: "https://ouatedephoqueshop.com/collections/pour-rire",
+            active: false
+        },
+        {
+            title: "Que faire dans la ville de Sion en Suisse ?",
+            href: "https://bureau-numerique.cerema.fr/jcms/20933178_JNewsArticle/fr/un-mois-un-projet-numerique-au-gpn",
+            active: false
+        },
+        {
+            title: "C'est bientôt Noël !",
+            href: "https://www.youtube.com/watch?v=aAkMkVFwAoo&list=RDaAkMkVFwAoo&start_radio=1",
+            active: false
+        }
+    ];
+
+    function createMessageHTML(speaker, text, time) {
+        const isSI = speaker === "si";
+        const avatar = isSI ? '<i class="fas fa-robot"></i>' : '<i class="fas fa-user"></i>';
+        const messageClass = isSI ? "ai-message" : "user-message";
+
+        return `
+            <div class="message ${messageClass}">
+                <div class="message-avatar">
+                    ${avatar}
+                </div>
+                <div class="message-content">
+                    <div class="message-text">${text}</div>
+                    <div class="message-time">${time}</div>
+                </div>
+            </div>
+        `;
+    }
+
+    function getCurrentTime() {
+        const now = new Date();
+        let hours = now.getHours();
+        const minutes = now.getMinutes().toString().padStart(2, '0');
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12;
+        hours = hours ? hours : 12; // La conversion de 0 en 12
+        return `${hours}:${minutes} ${ampm}`;
+    }
+
+    function createConversationHTML(conv) {
+        const activeClass = conv.active ? " active" : "";
+        let html = `<div class="conversation-item${activeClass}" onclick="selectConversation(this)">
+                        <i class="fas fa-comment"></i>
+                        <span>`;
+
+        if (conv.href && conv.href.trim() !== "") {
+            html += `<a href="${conv.href}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" style="text-decoration:none;color:inherit;">${conv.title}</a>`;
+        } else {
+            html += conv.title;
+        }
+
+        html += `</span></div>`;
+        return html;
+    }
+
+    const container = document.getElementById("chat-messages");
+    const typingIndicator = document.getElementById("typing-indicator");
+    const chatMessages = document.getElementById("chat-messages");
+    const userInput = document.getElementById('user-input');
+    const conversationList = document.getElementById("conversation-list");
+
+    messages.forEach(msg => {
+        container.innerHTML += createMessageHTML(msg.speaker, msg.text, msg.time);
+    });
+
+    conversations.forEach(conv => {
+        conversationList.innerHTML += createConversationHTML(conv);
+    });
+
+    const funResponses = [
+        "Je calcule… mais pas trop vite, j’ai pris un café décaféiné.",
+        "Hmm… intéressant… ou pas, je vais vérifier !",
+        "Patiente trois secondes, le hamster dans le serveur s’échauffe.",
+        "Je te réponds dès que j’ai réglé un conflit diplomatique entre deux lignes de code.",
+        "Attends, j’ajuste mes circuits… voilà c’est bon !",
+        "J’analyse… et je juge très légèrement.",
+        "Je suis sur le coup ! Laisse-moi juste fermer 42 onglets invisibles.",
+        "Ça tourne… comme un vieux PC sous Windows 98.",
+        "Je me synchronise avec le cloud… oui, même quand il pleut.",
+        "Mon processeur chauffe… mais ça me plaît.",
+        "Je charge ma réponse… 101%, c’est normal ?",
+        "J’enquête ! (musique dramatique en fond)",
+        "Donne-moi 2 secondes… mon intelligence artificielle n’est pas encore réveillée.",
+        "Je fais genre je réfléchis, mais en vrai je t’aime bien.",
+        "Alerte ! Trop de réflexion… je vais devoir simuler.",
+        "coin coin ?",
+        "Fan de tuning ? Envoie \"TUNING\" à Kévin au 06 64 12 00 38 et profite des conseils d'un expert en belles voitures décapotables.",
+    ];
+
+    window.sendMessage = function() {
+        const userInput = document.getElementById('user-input');
+        const message = userInput.value.trim();
+
+        if (message) {
+            container.innerHTML += createMessageHTML("interlocuteur", message,getCurrentTime());
+            
+            // Simuler une réponse de l'IA après un délai
+            setTimeout(() => {
+                // Masquer l'indicateur de saisie
+                typingIndicator.style.display = 'none';
+
+                const randomFun = funResponses[Math.floor(Math.random() * funResponses.length)];
+
+                // Réponse de l'IA (simulée)
+                container.innerHTML += createMessageHTML("si", randomFun, getCurrentTime());
+
+                // Faire défiler vers le bas
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }, 1200);
+        }
+
+            // Faire défiler vers le bas
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            // Effacer l'entrée de l'utilisateur
+            userInput.value = '';       
+    }
+
+    userInput.addEventListener("keydown", function(e) {
+        if (e.key === "Enter") {
+            e.preventDefault(); // Empêche un saut de ligne
+            sendMessage();
+        }
+    });
+
+});
+</script>
